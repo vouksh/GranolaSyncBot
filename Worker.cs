@@ -46,6 +46,7 @@ namespace GranolaSyncBot
 
         private async Task DiscordClient_SlashCommandExecuted(SocketSlashCommand arg)
         {
+            var startTime = DateTime.UtcNow;
             ulong userId = arg.User.Id;
             switch (arg.Data.Name)
             {
@@ -93,6 +94,7 @@ namespace GranolaSyncBot
                             await arg.RespondAsync("Failed to sync the channel. Please check your API key and try again.");
                             return;
                         }
+                        await arg.RespondAsync("Syncing the channel. This may take a while depending on the number of notes.", flags: MessageFlags.Ephemeral);
                         foreach (var note in syncResult.Notes.OrderBy(n => n.CreatedAt))
                         {
                             var noteData = await granolaApiService.GetNoteById(note.Id, apiKeyForSync);
@@ -126,11 +128,12 @@ namespace GranolaSyncBot
                             localDbService.SaveSyncHistory(new SyncHistory(DateTime.Now, folderId, userId, true));
 
                         }
-                        await arg.RespondAsync("Channel synced successfully", flags: MessageFlags.Ephemeral);
+                        await channel.SendMessageAsync("Syncing the channel may take a while due to the number of notes. Please check the channel for updates.", flags: MessageFlags.Ephemeral);
                     }
                     break;
                 case Constants.Commands.SetSyncChannel:
                     {
+
                         var apiKey = localDbService.GetApiKeyByUserId(userId);
                         if (apiKey == null)
                         {
@@ -154,14 +157,15 @@ namespace GranolaSyncBot
                             return;
                         }
                         targetChannelName = targetChannelName.Trim().Replace("-", " ");
+                        await arg.RespondAsync($"Looking for Granola folder '{targetChannelName}'...", flags: MessageFlags.Ephemeral);
                         var granolaFolder = await granolaApiService.GetFolder(targetChannelName, apiKey);
                         if (granolaFolder == null)
                         {
-                            await arg.RespondAsync($"No folder found with the name '{targetChannelName}'. Please check the folder name and try again.");
+                            await channel.SendMessageAsync($"No folder found with the name '{targetChannelName}'. Please check the folder name and try again.", flags: MessageFlags.Ephemeral);
                             return;
                         }
                         localDbService.SaveChannelAssociation(new ChannelAssociation(userId, granolaFolder.Id, targetChannelName, channel.Id));
-                        await arg.RespondAsync($"Channel '{targetChannelName}' (ID {channel.Id}) is now associated with Granola folder '{granolaFolder.Name}'.", flags: MessageFlags.Ephemeral);
+                        await channel.SendMessageAsync($"Channel '{targetChannelName}' (ID {channel.Id}) is now associated with Granola folder '{granolaFolder.Name}'.", flags: MessageFlags.Ephemeral);
                     }
                     break;
             }
