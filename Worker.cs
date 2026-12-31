@@ -6,15 +6,15 @@ using GranolaSyncBot.Services;
 
 namespace GranolaSyncBot
 {
-    public class Worker(ILogger<Worker> logger, DiscordSocketClient discordClient, LocalDbService localDbService, GranolaApiService granolaApiService) : BackgroundService
+    public class Worker(ILogger<Worker> logger, DiscordSocketClient discordClient, LocalDbService localDbService, GranolaApiService granolaApiService, IConfiguration configuration) : BackgroundService
     {
-        private const string BotToken = "MTU3ODkwNjE0NTY1NTg4NjA0Nw.GQ1jGh.L4W7UDA3qdy4_VMybYObyId8Tz6tOLQ_HAdGX0";
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
+            var botToken = configuration["DiscordBotToken"];
             discordClient.Log += DiscordClient_Log;
             discordClient.SlashCommandExecuted += DiscordClient_SlashCommandExecuted;
             discordClient.Ready += DiscordClient_Ready;
-            await discordClient.LoginAsync(TokenType.Bot, BotToken);
+            await discordClient.LoginAsync(TokenType.Bot, botToken);
             await discordClient.StartAsync();
             while (!stoppingToken.IsCancellationRequested && discordClient.ConnectionState != ConnectionState.Disconnected)
             {
@@ -35,7 +35,7 @@ namespace GranolaSyncBot
                 .WithName(Constants.Commands.SyncCurrentChannel)
                 .WithDescription("Sync the current channel with Granola.")
                 .AddOption("folder-name", ApplicationCommandOptionType.String, "The name of the folder in Granola that contains the notes you wish to sync", isRequired: false)
-                .AddOption("lookback-days", ApplicationCommandOptionType.Integer, "Number of days to look back for notes", isRequired: false);
+                .AddOption("look-back-days", ApplicationCommandOptionType.Integer, "Number of days to look back for notes", isRequired: false);
             await discordClient.CreateGlobalApplicationCommandAsync(syncCurrentChannelCommand.Build());
             var setSyncChannelCommand = new SlashCommandBuilder()
                 .WithName(Constants.Commands.SetSyncChannel)
@@ -51,8 +51,16 @@ namespace GranolaSyncBot
             switch (arg.Data.Name)
             {
                 case Constants.Commands.AssignApiKey:
-                    localDbService.SaveApiKeyAssociation(userId, arg.Data.Options.First().Value.ToString());
-                    await arg.RespondAsync("Granola API Key saved", flags: MessageFlags.Ephemeral);
+                    {
+                        var apiKey = arg.Data.Options.FirstOrDefault()?.Value?.ToString()?.Trim();
+                        if (string.IsNullOrEmpty(apiKey))
+                        {
+                            await arg.RespondAsync("API Key cannot be empty.", flags: MessageFlags.Ephemeral);
+                            return;
+                        }
+                        localDbService.SaveApiKeyAssociation(userId, apiKey);
+                        await arg.RespondAsync("Granola API Key saved", flags: MessageFlags.Ephemeral);
+                    }
                     break;
                 case Constants.Commands.CheckApiKey:
                     {
@@ -167,22 +175,22 @@ namespace GranolaSyncBot
             switch (arg.Severity)
             {
                 case LogSeverity.Critical:
-                    logger.LogCritical(arg.Exception, arg.Message);
+                    logger.LogCritical(arg.Exception, "Discord Client: {Message}", arg.Message);
                     break;
                 case LogSeverity.Error:
-                    logger.LogError(arg.Exception, arg.Message);
+                    logger.LogError(arg.Exception, "Discord Client: {Message}", arg.Message);
                     break;
                 case LogSeverity.Warning:
-                    logger.LogWarning(arg.Exception, arg.Message);
+                    logger.LogWarning(arg.Exception, "Discord Client: {Message}", arg.Message);
                     break;
                 case LogSeverity.Info:
-                    logger.LogInformation(arg.Exception, arg.Message);
+                    logger.LogInformation(arg.Exception, "Discord Client: {Message}", arg.Message);
                     break;
                 case LogSeverity.Verbose:
-                    logger.LogTrace(arg.Exception, arg.Message);
+                    logger.LogTrace(arg.Exception, "Discord Client: {Message}", arg.Message);
                     break;
                 case LogSeverity.Debug:
-                    logger.LogDebug(arg.Exception, arg.Message);
+                    logger.LogDebug(arg.Exception, "Discord Client: {Message}", arg.Message);
                     break;
             }
             return Task.CompletedTask;

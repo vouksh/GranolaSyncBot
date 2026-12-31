@@ -8,9 +8,9 @@ public class GranolaApiService(ILogger<GranolaApiService> logger, HttpClient htt
     public async Task<NoteListResponse?> GetNotesForFolder(string folderId, string apiKey, DateTime? since = null)
     {
         httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
-        var createdBefore = since ??= DateTime.UtcNow.AddDays(-14); // Default to last 14 days if not provided
+        var createdBefore = since ?? DateTime.UtcNow.AddDays(-14); // Default to last 14 days if not provided
         var dateString = createdBefore.ToString(DateFormat);
-        return await httpClient.GetFromJsonAsync<NoteListResponse>($"https://public-api.granola.ai/v1/notes?folder_id={folderId}&created_after={dateString}&page_size=10");
+        return await httpClient.GetFromJsonAsync<NoteListResponse>($"https://public-api.granola.ai/v1/notes?folder_id={folderId}&created_after={dateString}&page_size=10", AppJsonContext.Default.NoteListResponse);
     }
 
     public async Task<Folder?> GetFolder(string channelName, string apiKey, string? cursor = null)
@@ -23,7 +23,12 @@ public class GranolaApiService(ILogger<GranolaApiService> logger, HttpClient htt
             {
                 return null;
             }
-            var channelsResponseContent = await channelsResponse.Content.ReadFromJsonAsync<FoldersResponse>();
+            var channelsResponseContent = await channelsResponse.Content.ReadFromJsonAsync<FoldersResponse>(AppJsonContext.Default.FoldersResponse);
+            if (channelsResponseContent == null)
+            {
+                logger.LogError("Failed to deserialize folders response.");
+                return null;
+            }
             var folder = channelsResponseContent.Folders.FirstOrDefault(c => c.Name.Equals(channelName, StringComparison.OrdinalIgnoreCase));
             switch (folder)
             {
@@ -46,6 +51,6 @@ public class GranolaApiService(ILogger<GranolaApiService> logger, HttpClient htt
     public async Task<NoteResponse?> GetNoteById(string noteId, string apiKey)
     {
         httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
-        return await httpClient.GetFromJsonAsync<NoteResponse>($"https://public-api.granola.ai/v1/notes/{noteId}");
+        return await httpClient.GetFromJsonAsync<NoteResponse>($"https://public-api.granola.ai/v1/notes/{noteId}", AppJsonContext.Default.NoteResponse);
     }
 }

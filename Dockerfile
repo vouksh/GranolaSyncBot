@@ -9,7 +9,8 @@ ARG FINAL_BASE_IMAGE=${LAUNCHING_FROM_VS:+aotdebug}
 FROM mcr.microsoft.com/dotnet/runtime:11.0 AS base
 USER $APP_UID
 WORKDIR /app
-
+ENV DiscordBotToken=""
+ENV ApiEncryptionKey=""
 
 # This stage is used to build the service project
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build

@@ -41,7 +41,7 @@ namespace GranolaSyncBot
             {
                 messages.Add(segmentBuilder.ToString());
             }
-            return messages.ToArray();
+            return [.. messages];
         }
     }
 }

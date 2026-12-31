@@ -2,6 +2,7 @@ using Discord;
 using Discord.WebSocket;
 using GranolaSyncBot.Services;
 using Serilog;
+using System.Text.Json;
 
 namespace GranolaSyncBot
 {
@@ -26,6 +27,8 @@ namespace GranolaSyncBot
                 builder.Services.AddSingleton<DiscordSocketClient>();
                 builder.Services.AddSingleton<LocalDbService>();
                 builder.Services.AddHttpClient<GranolaApiService>(config => config.BaseAddress = new Uri("https://public-api.granola.ai/v1"));
+                builder.Services.AddSingleton<StringEncryptionService>();
+
                 builder.Services.AddHostedService<Worker>();
                 builder.Logging.AddSerilog();
                 var host = builder.Build();

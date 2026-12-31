@@ -7,11 +7,13 @@ public class LocalDbService
 {
     private readonly LiteDatabase _db;
     private readonly ILogger<LocalDbService> _logger;
+    private readonly StringEncryptionService _encryptionService;
 
-    public LocalDbService(ILogger<LocalDbService> logger)
+    public LocalDbService(ILogger<LocalDbService> logger, StringEncryptionService encryptionService)
     {
         Directory.CreateDirectory("Data");
         _logger = logger;
+        _encryptionService = encryptionService;
         _db = new LiteDatabase("Data/GranolaSyncBot.db");
         _db.GetCollection<ApiKeyAssociation>().EnsureIndex(x => x.ApiKey, true);
         _db.GetCollection<SyncHistory>().EnsureIndex(x => x.Id, true);
@@ -37,16 +39,17 @@ public class LocalDbService
     public void SaveApiKeyAssociation(ulong userId, string apiKey)
     {
         var collection = _db.GetCollection<ApiKeyAssociation>();
+        var encryptedApiKey = _encryptionService.Encrypt(apiKey);
         var existingAssociation = collection.FindOne(x => x.UserId == userId);
         if (existingAssociation != null)
         {
-            existingAssociation.ApiKey = apiKey;
+            existingAssociation.ApiKey = encryptedApiKey;
             collection.Update(existingAssociation);
             _logger.LogInformation("Updated API key for user {UserId}", userId);
         }
         else
         {
-            var newAssociation = new ApiKeyAssociation(apiKey, userId);
+            var newAssociation = new ApiKeyAssociation(encryptedApiKey, userId);
             collection.Insert(newAssociation);
             _logger.LogInformation("Inserted new API key for user {UserId}", userId);
         }
@@ -56,7 +59,7 @@ public class LocalDbService
     {
         var collection = _db.GetCollection<ApiKeyAssociation>();
         var association = collection.FindOne(x => x.UserId == userId);
-        return association?.ApiKey;
+        return association == null ? null : _encryptionService.Decrypt(association.ApiKey);
     }
 
     public void SaveChannelAssociation(ChannelAssociation association)
