@@ -25,7 +25,7 @@ namespace GranolaSyncBot
             var setApiKeyCommand = new SlashCommandBuilder();
             setApiKeyCommand.WithName(Constants.Commands.AssignApiKey)
                 .WithDescription("Set your API key for Granola.")
-                .AddOption("api-key", ApplicationCommandOptionType.String, "Your Granola API key", isRequired: true);
+                .AddOption(Constants.CommandOptions.ApiKey, ApplicationCommandOptionType.String, "Your Granola API key", isRequired: true);
             await discordClient.CreateGlobalApplicationCommandAsync(setApiKeyCommand.Build());
             var checkApiKeyCommand = new SlashCommandBuilder()
                 .WithName(Constants.Commands.CheckApiKey)
@@ -34,13 +34,12 @@ namespace GranolaSyncBot
             var syncCurrentChannelCommand = new SlashCommandBuilder()
                 .WithName(Constants.Commands.SyncCurrentChannel)
                 .WithDescription("Sync the current channel with Granola.")
-                .AddOption("folder-name", ApplicationCommandOptionType.String, "The name of the folder in Granola that contains the notes you wish to sync", isRequired: false)
-                .AddOption("look-back-days", ApplicationCommandOptionType.Integer, "Number of days to look back for notes", isRequired: false);
+                .AddOption(Constants.CommandOptions.LookBackDays, ApplicationCommandOptionType.Integer, "Number of days to look back for notes", isRequired: false);
             await discordClient.CreateGlobalApplicationCommandAsync(syncCurrentChannelCommand.Build());
             var setSyncChannelCommand = new SlashCommandBuilder()
                 .WithName(Constants.Commands.SetSyncChannel)
                 .WithDescription("Marks the current or provided channel as a sync channel for Granola.")
-                .AddOption("folder-name", ApplicationCommandOptionType.String, "The name of the folder in Granola that contains the notes you wish to sync", isRequired: false);
+                .AddOption(Constants.CommandOptions.FolderName, ApplicationCommandOptionType.String, "The name of the folder in Granola that contains the notes you wish to sync", isRequired: false);
             await discordClient.CreateGlobalApplicationCommandAsync(setSyncChannelCommand.Build());
             logger.LogInformation("Discord bot client ready");
         }
@@ -52,7 +51,7 @@ namespace GranolaSyncBot
             {
                 case Constants.Commands.AssignApiKey:
                     {
-                        var apiKey = arg.Data.Options.FirstOrDefault()?.Value?.ToString()?.Trim();
+                        var apiKey = arg.Data.Options.FirstOrDefault(o => o.Name == Constants.CommandOptions.ApiKey)?.Value?.ToString()?.Trim();
                         if (string.IsNullOrEmpty(apiKey))
                         {
                             await arg.RespondAsync("API Key cannot be empty.", flags: MessageFlags.Ephemeral);
@@ -77,25 +76,14 @@ namespace GranolaSyncBot
                             return;
                         }
                         var channel = await arg.GetChannelAsync();
-                        var channelName = channel.Name.Trim().Replace("-", " ");
-                        var folderNameOption = arg.Data.Options.FirstOrDefault(o => o.Name == "folder-name");
-                        if (folderNameOption != null)
-                        {
-                            channelName = folderNameOption.Value.ToString();
-                        }
-                        if (string.IsNullOrWhiteSpace(channelName))
-                        {
-                            await arg.RespondAsync("Channel name is empty. Please provide a valid channel name or folder name.", flags: MessageFlags.Ephemeral);
-                            return;
-                        }
-                        var folderId = localDbService.GetFolderIdByUserIdAndChannelName(userId, channelName);
+                        var folderId = localDbService.GetFolderIdByUserIdAndChannelId(userId, channel.Id);
                         if (folderId == null)
                         {
                             await arg.RespondAsync("No folder ID found for this channel. Please set the sync channel using /set-sync-channel command.");
                             return;
                         }
                         var lastSyncTime = localDbService.GetLastSyncDate(userId, folderId);
-                        if (arg.Data.Options.FirstOrDefault(o => o.Name == "lookback-days") is { Value: long lookbackDays })
+                        if (arg.Data.Options.FirstOrDefault(o => o.Name == Constants.CommandOptions.LookBackDays) is { Value: long lookbackDays })
                         {
                             lastSyncTime = DateTime.UtcNow.AddDays(-lookbackDays);
                         }
@@ -135,7 +123,7 @@ namespace GranolaSyncBot
                                     }
                                 }
                             }
-                            localDbService.SaveSyncHistory(new SyncHistory(DateTime.Now, folderId, userId,true));
+                            localDbService.SaveSyncHistory(new SyncHistory(DateTime.Now, folderId, userId, true));
 
                         }
                         await arg.RespondAsync("Channel synced successfully", flags: MessageFlags.Ephemeral);
@@ -149,22 +137,31 @@ namespace GranolaSyncBot
                             await arg.RespondAsync("You have not set an API Key. Please set it using /set-api-key command.");
                             return;
                         }
-                        var folderNameOptionForSetSync = arg.Data.Options.FirstOrDefault(o => o.Name == "folder-name");
-                        var folderNameForSetSync = "";
-                        if (folderNameOptionForSetSync == null)
+                        var channel = await arg.GetChannelAsync();
+                        var granolaFolderNameOption = arg.Data.Options.FirstOrDefault(o => o.Name == Constants.CommandOptions.FolderName);
+                        var targetChannelName = "";
+                        if (granolaFolderNameOption == null)
                         {
-                            var channel = await arg.GetChannelAsync();
-                            folderNameForSetSync = channel.Name;
+                            targetChannelName = channel.Name;
                         }
-                        var cleanedFolderName = folderNameForSetSync.Trim().Replace("-", " ");
-                        var granolaFolder = await granolaApiService.GetFolder(cleanedFolderName, apiKey);
-                        if (granolaFolder == null)
+                        else
                         {
-                            await arg.RespondAsync($"No folder found with the name '{cleanedFolderName}'. Please check the folder name and try again.");
+                            targetChannelName = granolaFolderNameOption.Value.ToString();
+                        }
+                        if (string.IsNullOrWhiteSpace(targetChannelName))
+                        {
+                            await arg.RespondAsync("Folder name is empty. Please provide a valid folder name or channel name.", flags: MessageFlags.Ephemeral);
                             return;
                         }
-                        localDbService.SaveChannelAssociation(new ChannelAssociation(userId, granolaFolder.Id, cleanedFolderName));
-                        await arg.RespondAsync($"Channel '{folderNameForSetSync}' is now associated with Granola folder '{granolaFolder.Name}'.", flags: MessageFlags.Ephemeral);
+                        targetChannelName = targetChannelName.Trim().Replace("-", " ");
+                        var granolaFolder = await granolaApiService.GetFolder(targetChannelName, apiKey);
+                        if (granolaFolder == null)
+                        {
+                            await arg.RespondAsync($"No folder found with the name '{targetChannelName}'. Please check the folder name and try again.");
+                            return;
+                        }
+                        localDbService.SaveChannelAssociation(new ChannelAssociation(userId, granolaFolder.Id, targetChannelName, channel.Id));
+                        await arg.RespondAsync($"Channel '{targetChannelName}' (ID {channel.Id}) is now associated with Granola folder '{granolaFolder.Name}'.", flags: MessageFlags.Ephemeral);
                     }
                     break;
             }

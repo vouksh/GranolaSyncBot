@@ -65,14 +65,23 @@ public class LocalDbService
     public void SaveChannelAssociation(ChannelAssociation association)
     {
         var collection = _db.GetCollection<ChannelAssociation>();
-        collection.Insert(association);
-        _logger.LogInformation("Inserted channel association for user {UserId} and channel {FolderId}", association.UserId, association.FolderId);
+        var existing = collection.FindOne(x => x.UserId == association.UserId && x.ChannelId == association.ChannelId);
+        if (existing != null)
+        {
+            collection.Update(association);
+            _logger.LogInformation("Updated channel association for user {UserId} and channel {FolderId}", association.UserId, association.FolderId);
+        }
+        else
+        {
+            collection.Insert(association);
+            _logger.LogInformation("Inserted channel association for user {UserId} and channel {FolderId}", association.UserId, association.FolderId);
+        }
     }
 
-    public string? GetFolderIdByUserIdAndChannelName(ulong userId, string channelName)
+    public string? GetFolderIdByUserIdAndChannelId(ulong userId, ulong channelId)
     {
         var collection = _db.GetCollection<ChannelAssociation>();
-        var association = collection.FindOne(x => x.UserId == userId && x.ChannelName == channelName);
+        var association = collection.FindOne(x => x.UserId == userId && x.ChannelId == channelId);
         return association?.FolderId;
     }
 }

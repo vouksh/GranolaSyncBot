@@ -11,6 +11,13 @@ public struct Constants
         public const string SyncCurrentChannel = "sync-current-channel";
         public const string SetSyncChannel = "set-sync-channel";
     }
+
+    public struct CommandOptions
+    {
+        public const string ApiKey = "api-key";
+        public const string FolderName = "folder-name";
+        public const string LookBackDays = "look-back-days";
+    }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, GenerationMode = JsonSourceGenerationMode.Default)]
