@@ -8,7 +8,11 @@
       "dotnetRunMessages": true
     },
     "Container (Dockerfile)": {
-      "commandName": "Docker"
+      "commandName": "Docker",
+      "environmentVariables": {
+        "DiscordBotToken": "",
+        "ApiEncryptionKey": ""
+      }
     },
     "WSL": {
       "commandName": "WSL2",

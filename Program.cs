@@ -18,7 +18,7 @@ namespace GranolaSyncBot
             {
                 Log.Information("Starting Discord Bot host");
                 var builder = Host.CreateApplicationBuilder(args);
-
+                builder.Configuration.AddEnvironmentVariables();
                 var discordConfig = new DiscordSocketConfig()
                 {
                     GatewayIntents = GatewayIntents.MessageContent,
