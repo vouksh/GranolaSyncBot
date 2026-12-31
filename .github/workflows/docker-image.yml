@@ -18,6 +18,8 @@ jobs:
       attestations: write
       id-token: write
     steps:
+      - name: Transorm strings
+        run: IMAGE_NAME="${IMAGE_NAME,,}"
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Build the Docker image
