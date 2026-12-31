@@ -12,7 +12,7 @@ namespace GranolaSyncBot
         {
             Log.Logger = new LoggerConfiguration()
                 .WriteTo.Console()
-                .WriteTo.File($"{AppContext.BaseDirectory}/logs/service-log_.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)
+                .WriteTo.File($"{AppContext.BaseDirectory}/Data/logs/service-log_.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)
                 .CreateLogger();
             try
             {
